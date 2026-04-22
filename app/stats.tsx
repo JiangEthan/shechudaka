@@ -1,0 +1,91 @@
+import { useState, useCallback } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { getRecordsByMonth, ClockRecord } from '@/storage/records';
+import { roundDownHalf } from '@/utils/overtime';
+
+function currentYearMonth(): string {
+  return new Date().toISOString().slice(0, 7);
+}
+
+function prevMonth(ym: string): string {
+  const [y, m] = ym.split('-').map(Number);
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+}
+
+function nextMonth(ym: string): string {
+  const [y, m] = ym.split('-').map(Number);
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
+}
+
+export default function StatsScreen() {
+  const [yearMonth, setYearMonth] = useState(currentYearMonth);
+  const [records, setRecords] = useState<ClockRecord[]>([]);
+
+  const load = useCallback(async () => {
+    const data = await getRecordsByMonth(yearMonth);
+    setRecords(data);
+  }, [yearMonth]);
+
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  const weekdayRecords = records.filter((r) => r.is_weekend === 0 && r.checkout != null);
+  const weekendRecords = records.filter((r) => r.is_weekend === 1 && r.checkout != null);
+
+  const totalOtMinutes = records.filter((r) => r.checkout != null).reduce((s, r) => s + r.overtime_minutes, 0);
+  const weekdayOtMinutes = weekdayRecords.reduce((s, r) => s + r.overtime_minutes, 0);
+  const weekendOtMinutes = weekendRecords.reduce((s, r) => s + r.overtime_minutes, 0);
+
+  const totalOt = roundDownHalf(totalOtMinutes);
+  const weekdayOt = roundDownHalf(weekdayOtMinutes);
+  const weekendOt = roundDownHalf(weekendOtMinutes);
+
+  return (
+    <ScrollView contentContainerStyle={styles.container}>
+      <View style={styles.monthNav}>
+        <TouchableOpacity onPress={() => setYearMonth(prevMonth(yearMonth))}>
+          <Text style={styles.navBtn}>‹</Text>
+        </TouchableOpacity>
+        <Text style={styles.monthText}>{yearMonth}</Text>
+        <TouchableOpacity onPress={() => setYearMonth(nextMonth(yearMonth))}>
+          <Text style={styles.navBtn}>›</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.card}>
+        <StatRow label="本月总加班" value={`${totalOt} 小时`} highlight />
+        <StatRow label="工作日加班" value={`${weekdayOt} 小时`} />
+        <StatRow label="周末加班" value={`${weekendOt} 小时`} />
+        <StatRow label="有记录天数" value={`${records.filter((r) => r.checkout != null).length} 天`} />
+        <StatRow label="工作日天数" value={`${weekdayRecords.length} 天`} />
+        <StatRow label="周末天数" value={`${weekendRecords.length} 天`} />
+      </View>
+
+      {records.length === 0 && (
+        <Text style={styles.empty}>本月暂无记录</Text>
+      )}
+    </ScrollView>
+  );
+}
+
+function StatRow({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) {
+  return (
+    <View style={styles.row}>
+      <Text style={styles.rowLabel}>{label}</Text>
+      <Text style={[styles.rowValue, highlight && styles.highlight]}>{value}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { padding: 16 },
+  monthNav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#fff', borderRadius: 12, padding: 12, marginBottom: 16, elevation: 1 },
+  navBtn: { fontSize: 28, color: '#2563eb', paddingHorizontal: 12 },
+  monthText: { fontSize: 18, fontWeight: '700', color: '#111827' },
+  card: { backgroundColor: '#fff', borderRadius: 12, padding: 16, elevation: 2, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 8 },
+  row: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#f3f4f6' },
+  rowLabel: { fontSize: 15, color: '#6b7280' },
+  rowValue: { fontSize: 15, fontWeight: '600', color: '#374151' },
+  highlight: { fontSize: 20, color: '#dc2626', fontWeight: '700' },
+  empty: { textAlign: 'center', marginTop: 40, color: '#9ca3af', fontSize: 16 },
+});
