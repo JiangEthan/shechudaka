@@ -2,6 +2,7 @@ import { useRef, useEffect } from 'react';
 import { Tabs } from 'expo-router';
 import { Animated, View, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { StatusBar } from 'expo-status-bar';
 
 const PRIMARY = '#00C48C';
 
@@ -30,7 +31,9 @@ function TabIcon({ name, focused }: { name: React.ComponentProps<typeof Ionicons
 
 export default function Layout() {
   return (
-    <Tabs
+    <>
+      <StatusBar style="dark" />
+      <Tabs
       screenOptions={{
         tabBarActiveTintColor: PRIMARY,
         tabBarInactiveTintColor: '#9ca3af',
@@ -63,6 +66,7 @@ export default function Layout() {
         }}
       />
     </Tabs>
+    </>
   );
 }
 
