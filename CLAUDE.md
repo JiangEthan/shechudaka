@@ -1,55 +1,28 @@
 # MyFirstApp — 打卡记录 Android 应用
 
-## 项目概述
-个人使用的上下班打卡记录 App，手机本地运行，无需联网。
-技术栈：React Native + Expo（TypeScript）
-
-## 开发环境前置条件
-- Node.js >= 18
-- npm 或 yarn
-- Expo CLI：`npm install -g expo-cli`
-- 手机安装 Expo Go（用于开发预览）
-- 打包 APK 使用 Expo EAS Build（云端构建，本机无需 Android Studio）
+React Native + Expo (TypeScript)，手机本地运行，无需联网。
 
 ## 目录结构
-```
-MyFirstApp/
-├── app/                  # 页面（Expo Router 文件路由）
-│   ├── index.tsx         # 首页：今日打卡
-│   ├── history.tsx       # 历史记录
-│   └── stats.tsx         # 加班统计
-├── components/           # 可复用组件
-├── utils/
-│   └── overtime.ts       # 加班计算逻辑（核心）
-├── storage/
-│   └── records.ts        # 本地数据读写（SQLite）
-└── CLAUDE.md
-```
+- `app/` — 页面（index.tsx 打卡、history.tsx 历史、stats.tsx 统计）
+- `utils/overtime.ts` — 加班计算（核心）
+- `storage/records.ts` — SQLite 本地存储
+- `tasks/pending|in-progress|done/` — AI 协作任务文件
 
 ## 核心业务规则
 
-### 打卡规则
-- 上班打卡窗口：08:00 ~ 10:00
-- 下班打卡：19:00 之后
-- 午休：12:00 ~ 13:00（1小时，不计入工时）
+打卡窗口：上班 08:00~10:00，下班 19:00 后，午休 12:00~13:00（不计工时）
 
-### 加班计算公式
+**工作日加班**
+```
+standard_end = clamp(checkin + 11h, 19:00, 20:00)
+overtime = max(0, checkout - standard_end)
+```
 
-**工作日（周一至周五）**
+**周末加班**
 ```
-standard_end = clamp(checkin_time + 11h, 19:00, 20:00)
-overtime_hours = max(0, checkout_time - standard_end)
+overtime = (checkout - checkin) - (跨12:00~13:00 ? 1h : 0h)
 ```
-说明：11h = 10h工作 + 1h午休。晚于9点上班则 standard_end 推迟到20:00。
 
-**周末（周六、周日）**
-```
-lunch_deduction = 工作时段跨越 12:00~13:00 ? 1h : 0h
-overtime_hours = (checkout_time - checkin_time) - lunch_deduction
-```
-周末全天计入加班，无"标准工时"扣除。
-
-### 验证示例
 | 日期 | 上班 | 下班 | 加班 |
 |------|------|------|------|
 | 周一 | 08:00 | 21:00 | 2h |
@@ -60,38 +33,21 @@ overtime_hours = (checkout_time - checkin_time) - lunch_deduction
 | 周六 | 09:00 | 20:00 | 10h |
 | 周日 | 14:00 | 20:00 | 6h |
 
-## 数据存储
-- 使用 `expo-sqlite` 本地数据库
-- 每条记录：日期、上班时间、下班时间、计算所得加班时长
-- 不联网，不上传任何数据
+## 编码规范
+- 时间用分钟整数，避免浮点误差；加班工时向下取整到 0.5h
+- TypeScript 严格模式，不用 `any`；数据本地 SQLite，不联网
 
-## 开发命令
-```bash
-npx expo start          # 启动开发服务器（手机扫码预览）
-npx expo start --tunnel # 跨网段时使用
-```
+## Git 提交
+格式：`<emoji> <中文描述>`
+🐛 bug · ✨ 新功能 · 💄 UI · ♻️ 重构 · 🔧 配置 · 📦 依赖 · 🚀 性能 · 📝 文档
 
-## Git 提交规范
+## AI 协作（Claude 规划 + Codex 执行）
 
-使用 [gitmoji](https://gitmoji.dev/) 作为提交前缀，格式：`<emoji> <中文描述>`
+任务文件：`tasks/pending/task-<序号>-<描述>.md`，须包含以下章节：
+`Context` / `Files to Modify` / `Do NOT Touch` / `Requirements` / `Acceptance Criteria` / `Notes`
 
-常用 emoji：
-- 🐛 修复 bug
-- ✨ 新功能
-- 💄 UI / 样式改动
-- ♻️ 重构代码
-- 🔧 配置文件修改
-- 📦 依赖变更
-- 🚀 性能优化
-- 📝 文档更新
+**Claude 职责**：将需求转化为自包含任务文件写入 `tasks/pending/`；验收时读 `tasks/done/` 的 Execution Notes。
 
-示例：
-```
-🐛 修复时区不对，导致第二天8点前打卡错误更新到前一天
-✨ 历史记录支持按周分组展开收起
-💄 UI 全面升级，参考众安银行风格
-```
-
-- 时间计算统一用分钟整数，避免浮点误差
-- 打卡时间允许手动修改（可能忘记打卡）
-- 加班工时向下取整到0.5小时（按公司填报习惯）
+**验收后自动提交**：用户说"确认"/"没问题"/"OK"后，Claude 自动：
+1. `git add` 仅暂存 Files to Modify 中的文件 + `tasks/done/<task>.md`
+2. 提交格式 `<emoji> <任务标题>`，不 push
