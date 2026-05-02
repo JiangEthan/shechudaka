@@ -57,17 +57,42 @@ interface WeekSection {
   data: ClockRecord[];
 }
 
-function groupByWeek(records: ClockRecord[]): WeekSection[] {
+// Generate all dates in yearMonth up to today, fill missing ones with placeholder records
+function buildFullMonth(yearMonth: string, records: ClockRecord[]): ClockRecord[] {
+  const [y, m] = yearMonth.split('-').map(Number);
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const today = new Date();
+  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const recordMap = new Map(records.map(r => [r.date, r]));
+  const result: ClockRecord[] = [];
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateStr = `${yearMonth}-${String(d).padStart(2, '0')}`;
+    if (dateStr > todayStr) break;
+    const existing = recordMap.get(dateStr);
+    if (existing) {
+      result.push(existing);
+    } else {
+      const dow = new Date(dateStr + 'T12:00:00').getDay();
+      const isWeekend = dow === 0 || dow === 6;
+      // id = -1 signals "no record" (missing day)
+      result.push({ id: -1, date: dateStr, checkin: -1, checkout: null, is_weekend: isWeekend ? 1 : 0, overtime_minutes: 0 });
+    }
+  }
+  return result;
+}
+
+function groupByWeek(yearMonth: string, records: ClockRecord[]): WeekSection[] {
+  const allEntries = buildFullMonth(yearMonth, records);
   const map = new Map<string, ClockRecord[]>();
-  for (const r of records) {
-    const key = weekMonday(r.date);
+  for (const entry of allEntries) {
+    const key = weekMonday(entry.date);
     if (!map.has(key)) map.set(key, []);
-    map.get(key)!.push(r);
+    map.get(key)!.push(entry);
   }
   const sections: WeekSection[] = [];
-  for (const [monday, recs] of map) {
-    const totalOvertimeMinutes = recs.reduce((sum, r) => sum + r.overtime_minutes, 0);
-    sections.push({ monday, totalOvertimeMinutes, data: recs });
+  for (const [monday, entries] of map) {
+    const totalOvertimeMinutes = entries.reduce((sum, r) => sum + r.overtime_minutes, 0);
+    sections.push({ monday, totalOvertimeMinutes, data: entries });
   }
   sections.sort((a, b) => b.monday.localeCompare(a.monday));
   return sections;
@@ -130,7 +155,7 @@ export default function HistoryScreen() {
     });
   }
 
-  const sections = groupByWeek(records);
+  const sections = groupByWeek(yearMonth, records);
 
   return (
     <View style={styles.container}>
@@ -165,7 +190,8 @@ export default function HistoryScreen() {
           }}
           renderItem={({ item, section }) => {
             if (!expandedWeeks.has(section.monday)) return null;
-            return <RecordItem record={item} onDelete={handleDelete} onEdit={openEdit} />;
+            const missing = item.id === -1;
+            return <RecordItem record={item} missing={missing} onDelete={handleDelete} onEdit={openEdit} />;
           }}
           contentContainerStyle={{ paddingBottom: 20 }}
         />
@@ -185,9 +211,10 @@ export default function HistoryScreen() {
 }
 
 function RecordItem({
-  record, onDelete, onEdit,
+  record, missing = false, onDelete, onEdit,
 }: {
   record: ClockRecord;
+  missing?: boolean;
   onDelete: (d: string) => void;
   onEdit: (record: ClockRecord, type: 'checkin' | 'checkout') => void;
 }) {
@@ -197,28 +224,41 @@ function RecordItem({
   const ot = roundDownHalf(record.overtime_minutes);
 
   return (
-    <View style={styles.item}>
+    <View style={[styles.item, missing && styles.itemMissing]}>
       <View style={styles.itemLeft}>
-        <Text style={styles.itemDate}>
-          {record.date.slice(5)} <Text style={[styles.weekday, isWeekend && styles.weekend]}>周{weekday}</Text>
-        </Text>
-        <View style={styles.timesRow}>
-          <TouchableOpacity onPress={() => onEdit(record, 'checkin')}>
-            <Text style={styles.timeBtn}>{formatMinutes(record.checkin)}</Text>
-          </TouchableOpacity>
-          <Text style={styles.arrow}> → </Text>
-          <TouchableOpacity onPress={() => onEdit(record, 'checkout')}>
-            <Text style={styles.timeBtn}>
-              {record.checkout != null ? formatMinutes(record.checkout) : '未打卡'}
-            </Text>
-          </TouchableOpacity>
+        <View style={styles.itemDateRow}>
+          <Text style={styles.itemDate}>
+            {record.date.slice(5)} <Text style={[styles.weekday, isWeekend && styles.weekend]}>周{weekday}</Text>
+          </Text>
+          {missing && !isWeekend && (
+            <View style={styles.missingBadge}>
+              <Text style={styles.missingText}>缺卡</Text>
+            </View>
+          )}
         </View>
+        {missing ? (
+          <Text style={styles.missingHint}>未打卡</Text>
+        ) : (
+          <View style={styles.timesRow}>
+            <TouchableOpacity onPress={() => onEdit(record, 'checkin')}>
+              <Text style={styles.timeBtn}>{formatMinutes(record.checkin)}</Text>
+            </TouchableOpacity>
+            <Text style={styles.arrow}> → </Text>
+            <TouchableOpacity onPress={() => onEdit(record, 'checkout')}>
+              <Text style={styles.timeBtn}>
+                {record.checkout != null ? formatMinutes(record.checkout) : '未打卡'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </View>
       <View style={styles.itemRight}>
-        <Text style={[styles.otText, ot > 0 && styles.otPositive]}>{ot}h</Text>
-        <TouchableOpacity onPress={() => onDelete(record.date)}>
-          <Text style={styles.del}>删除</Text>
-        </TouchableOpacity>
+        {!missing && <Text style={[styles.otText, ot > 0 && styles.otPositive]}>{ot}h</Text>}
+        {!missing && (
+          <TouchableOpacity onPress={() => onDelete(record.date)}>
+            <Text style={styles.del}>删除</Text>
+          </TouchableOpacity>
+        )}
       </View>
     </View>
   );
@@ -235,8 +275,13 @@ const styles = StyleSheet.create({
   weekOt: { fontSize: 13, color: '#00C48C', marginTop: 2, fontWeight: '600' },
   chevron: { fontSize: 22, color: '#00C48C', fontWeight: '700' },
   item: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fff', marginHorizontal: 12, marginTop: 6, borderRadius: 16, padding: 14, elevation: 1, shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 6 },
+  itemMissing: { backgroundColor: '#fafafa', borderWidth: 1, borderColor: '#f3f4f6', elevation: 0 },
   itemLeft: { gap: 4 },
+  itemDateRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   itemDate: { fontSize: 15, fontWeight: '600', color: '#111827' },
+  missingBadge: { backgroundColor: '#fee2e2', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+  missingText: { fontSize: 11, color: '#ef4444', fontWeight: '700' },
+  missingHint: { fontSize: 13, color: '#d1d5db' },
   weekday: { color: '#9ca3af' },
   weekend: { color: '#f97316' },
   timesRow: { flexDirection: 'row', alignItems: 'center' },
