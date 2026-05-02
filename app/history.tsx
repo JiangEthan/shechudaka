@@ -125,8 +125,9 @@ export default function HistoryScreen() {
   }
 
   function openEdit(record: ClockRecord, type: 'checkin' | 'checkout') {
-    const minutes = type === 'checkin' ? record.checkin : record.checkout;
-    setPickerTime(minutes != null ? minutesToDate(minutes) : new Date());
+    const raw = type === 'checkin' ? record.checkin : record.checkout;
+    const fallback = type === 'checkin' ? 9 * 60 : 19 * 60;
+    setPickerTime(minutesToDate(raw != null && raw >= 0 ? raw : fallback));
     setEditing({ record, type });
   }
 
@@ -135,7 +136,7 @@ export default function HistoryScreen() {
     if (!date || !editing) return;
     const minutes = timeToMinutes(date.getHours(), date.getMinutes());
     const { record, type } = editing;
-    const checkin = type === 'checkin' ? minutes : record.checkin;
+    const checkin = type === 'checkin' ? minutes : (record.checkin >= 0 ? record.checkin : 9 * 60);
     const checkout = type === 'checkout' ? minutes : record.checkout ?? null;
     let overtime = 0;
     if (checkout !== null) {
@@ -237,7 +238,15 @@ function RecordItem({
           )}
         </View>
         {missing ? (
-          <Text style={styles.missingHint}>未打卡</Text>
+          <View style={styles.timesRow}>
+            <TouchableOpacity onPress={() => onEdit(record, 'checkin')}>
+              <Text style={[styles.timeBtn, styles.timeBtnMissing]}>补上班</Text>
+            </TouchableOpacity>
+            <Text style={styles.arrow}> → </Text>
+            <TouchableOpacity onPress={() => onEdit(record, 'checkout')}>
+              <Text style={[styles.timeBtn, styles.timeBtnMissing]}>补下班</Text>
+            </TouchableOpacity>
+          </View>
         ) : (
           <View style={styles.timesRow}>
             <TouchableOpacity onPress={() => onEdit(record, 'checkin')}>
@@ -281,6 +290,7 @@ const styles = StyleSheet.create({
   itemDate: { fontSize: 15, fontWeight: '600', color: '#111827' },
   missingBadge: { backgroundColor: '#fee2e2', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
   missingText: { fontSize: 11, color: '#ef4444', fontWeight: '700' },
+  timeBtnMissing: { color: '#ef4444' },
   missingHint: { fontSize: 13, color: '#d1d5db' },
   weekday: { color: '#9ca3af' },
   weekend: { color: '#f97316' },

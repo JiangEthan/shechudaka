@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "MyFirstApp",
-    "slug": "MyFirstApp",
+    "name": "社畜打卡",
+    "slug": "shechudaka",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -22,13 +22,13 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.jiangsz.MyFirstApp"
+      "package": "com.jiangsz.shechudaka"
     },
     "web": {
       "favicon": "./assets/favicon.png",
       "bundler": "metro"
     },
-    "scheme": "myfirstapp",
+    "scheme": "shechudaka",
     "plugins": [
       "expo-sqlite",
       "expo-router",
