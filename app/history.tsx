@@ -1,11 +1,13 @@
 import { useState, useCallback } from 'react';
-import { View, Text, FlatList, StyleSheet, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, SectionList, StyleSheet, TouchableOpacity, Alert, Platform } from 'react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { useFocusEffect } from 'expo-router';
-import { getRecordsByMonth, deleteRecord, ClockRecord } from '@/storage/records';
-import { formatMinutes, roundDownHalf } from '@/utils/overtime';
+import { getRecordsByMonth, upsertRecord, deleteRecord, ClockRecord } from '@/storage/records';
+import { formatMinutes, roundDownHalf, calcOvertime, timeToMinutes } from '@/utils/overtime';
 
 function currentYearMonth(): string {
-  return new Date().toISOString().slice(0, 7);
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
 function prevMonth(ym: string): string {
@@ -18,11 +20,70 @@ function nextMonth(ym: string): string {
   return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
 }
 
+function minutesToDate(minutes: number): Date {
+  const d = new Date();
+  d.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0);
+  return d;
+}
+
+// Returns the Monday date string (YYYY-MM-DD) for the week containing dateStr
+function weekMonday(dateStr: string): string {
+  const d = new Date(dateStr + 'T12:00:00');
+  const day = d.getDay(); // 0=Sun
+  const diff = day === 0 ? -6 : 1 - day;
+  d.setDate(d.getDate() + diff);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function weekLabel(mondayStr: string): string {
+  const mon = new Date(mondayStr + 'T12:00:00');
+  const sun = new Date(mon);
+  sun.setDate(mon.getDate() + 6);
+  const fmt = (d: Date) => `${d.getMonth() + 1}/${d.getDate()}`;
+  return `${fmt(mon)} - ${fmt(sun)}`;
+}
+
+function todayWeekMonday(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return weekMonday(`${y}-${m}-${day}`);
+}
+
+interface WeekSection {
+  monday: string;
+  totalOvertimeMinutes: number;
+  data: ClockRecord[];
+}
+
+function groupByWeek(records: ClockRecord[]): WeekSection[] {
+  const map = new Map<string, ClockRecord[]>();
+  for (const r of records) {
+    const key = weekMonday(r.date);
+    if (!map.has(key)) map.set(key, []);
+    map.get(key)!.push(r);
+  }
+  const sections: WeekSection[] = [];
+  for (const [monday, recs] of map) {
+    const totalOvertimeMinutes = recs.reduce((sum, r) => sum + r.overtime_minutes, 0);
+    sections.push({ monday, totalOvertimeMinutes, data: recs });
+  }
+  sections.sort((a, b) => b.monday.localeCompare(a.monday));
+  return sections;
+}
+
 const WEEKDAY = ['日', '一', '二', '三', '四', '五', '六'];
 
 export default function HistoryScreen() {
   const [yearMonth, setYearMonth] = useState(currentYearMonth);
   const [records, setRecords] = useState<ClockRecord[]>([]);
+  const [editing, setEditing] = useState<{ record: ClockRecord; type: 'checkin' | 'checkout' } | null>(null);
+  const [pickerTime, setPickerTime] = useState(new Date());
+  // expandedWeeks: set of monday strings that are explicitly expanded
+  // default: current week is expanded, others collapsed
+  const thisWeek = todayWeekMonday();
+  const [expandedWeeks, setExpandedWeeks] = useState<Set<string>>(new Set([thisWeek]));
 
   const load = useCallback(async () => {
     const data = await getRecordsByMonth(yearMonth);
@@ -38,6 +99,39 @@ export default function HistoryScreen() {
     ]);
   }
 
+  function openEdit(record: ClockRecord, type: 'checkin' | 'checkout') {
+    const minutes = type === 'checkin' ? record.checkin : record.checkout;
+    setPickerTime(minutes != null ? minutesToDate(minutes) : new Date());
+    setEditing({ record, type });
+  }
+
+  async function onPickerChange(_: unknown, date?: Date) {
+    if (Platform.OS === 'android') setEditing(null);
+    if (!date || !editing) return;
+    const minutes = timeToMinutes(date.getHours(), date.getMinutes());
+    const { record, type } = editing;
+    const checkin = type === 'checkin' ? minutes : record.checkin;
+    const checkout = type === 'checkout' ? minutes : record.checkout ?? null;
+    let overtime = 0;
+    if (checkout !== null) {
+      overtime = calcOvertime(checkin, checkout, record.is_weekend === 1).overtimeMinutes;
+    }
+    await upsertRecord({ date: record.date, checkin, checkout, is_weekend: record.is_weekend, overtime_minutes: overtime });
+    if (Platform.OS === 'ios') setEditing(null);
+    load();
+  }
+
+  function toggleWeek(monday: string) {
+    setExpandedWeeks(prev => {
+      const next = new Set(prev);
+      if (next.has(monday)) next.delete(monday);
+      else next.add(monday);
+      return next;
+    });
+  }
+
+  const sections = groupByWeek(records);
+
   return (
     <View style={styles.container}>
       <View style={styles.monthNav}>
@@ -50,21 +144,53 @@ export default function HistoryScreen() {
         </TouchableOpacity>
       </View>
 
-      {records.length === 0 ? (
+      {sections.length === 0 ? (
         <Text style={styles.empty}>本月暂无记录</Text>
       ) : (
-        <FlatList
-          data={records}
+        <SectionList
+          sections={sections}
           keyExtractor={(r) => r.date}
-          renderItem={({ item }) => <RecordItem record={item} onDelete={handleDelete} />}
+          renderSectionHeader={({ section }) => {
+            const expanded = expandedWeeks.has(section.monday);
+            const ot = roundDownHalf(section.totalOvertimeMinutes);
+            return (
+              <TouchableOpacity style={styles.weekHeader} onPress={() => toggleWeek(section.monday)}>
+                <View>
+                  <Text style={styles.weekRange}>{weekLabel(section.monday)}</Text>
+                  <Text style={styles.weekOt}>加班 {ot}h</Text>
+                </View>
+                <Text style={styles.chevron}>{expanded ? '⌄' : '›'}</Text>
+              </TouchableOpacity>
+            );
+          }}
+          renderItem={({ item, section }) => {
+            if (!expandedWeeks.has(section.monday)) return null;
+            return <RecordItem record={item} onDelete={handleDelete} onEdit={openEdit} />;
+          }}
           contentContainerStyle={{ paddingBottom: 20 }}
+        />
+      )}
+
+      {editing && (
+        <DateTimePicker
+          value={pickerTime}
+          mode="time"
+          is24Hour
+          display="spinner"
+          onChange={onPickerChange}
         />
       )}
     </View>
   );
 }
 
-function RecordItem({ record, onDelete }: { record: ClockRecord; onDelete: (d: string) => void }) {
+function RecordItem({
+  record, onDelete, onEdit,
+}: {
+  record: ClockRecord;
+  onDelete: (d: string) => void;
+  onEdit: (record: ClockRecord, type: 'checkin' | 'checkout') => void;
+}) {
   const d = new Date(record.date + 'T12:00:00');
   const weekday = WEEKDAY[d.getDay()];
   const isWeekend = record.is_weekend === 1;
@@ -76,9 +202,17 @@ function RecordItem({ record, onDelete }: { record: ClockRecord; onDelete: (d: s
         <Text style={styles.itemDate}>
           {record.date.slice(5)} <Text style={[styles.weekday, isWeekend && styles.weekend]}>周{weekday}</Text>
         </Text>
-        <Text style={styles.itemTimes}>
-          {formatMinutes(record.checkin)} → {record.checkout != null ? formatMinutes(record.checkout) : '未打卡'}
-        </Text>
+        <View style={styles.timesRow}>
+          <TouchableOpacity onPress={() => onEdit(record, 'checkin')}>
+            <Text style={styles.timeBtn}>{formatMinutes(record.checkin)}</Text>
+          </TouchableOpacity>
+          <Text style={styles.arrow}> → </Text>
+          <TouchableOpacity onPress={() => onEdit(record, 'checkout')}>
+            <Text style={styles.timeBtn}>
+              {record.checkout != null ? formatMinutes(record.checkout) : '未打卡'}
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
       <View style={styles.itemRight}>
         <Text style={[styles.otText, ot > 0 && styles.otPositive]}>{ot}h</Text>
@@ -91,19 +225,25 @@ function RecordItem({ record, onDelete }: { record: ClockRecord; onDelete: (d: s
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f9fafb' },
-  monthNav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#e5e7eb' },
-  navBtn: { fontSize: 28, color: '#2563eb', paddingHorizontal: 12 },
+  container: { flex: 1, backgroundColor: '#f4faf8' },
+  monthNav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, backgroundColor: '#fff', borderBottomWidth: 0, elevation: 2, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 8 },
+  navBtn: { fontSize: 28, color: '#00C48C', paddingHorizontal: 12 },
   monthText: { fontSize: 18, fontWeight: '700', color: '#111827' },
   empty: { textAlign: 'center', marginTop: 60, color: '#9ca3af', fontSize: 16 },
-  item: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fff', marginHorizontal: 12, marginTop: 10, borderRadius: 10, padding: 14, elevation: 1, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 4 },
+  weekHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#e6faf4', marginHorizontal: 12, marginTop: 12, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12 },
+  weekRange: { fontSize: 15, fontWeight: '700', color: '#065f46' },
+  weekOt: { fontSize: 13, color: '#00C48C', marginTop: 2, fontWeight: '600' },
+  chevron: { fontSize: 22, color: '#00C48C', fontWeight: '700' },
+  item: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fff', marginHorizontal: 12, marginTop: 6, borderRadius: 16, padding: 14, elevation: 1, shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 6 },
   itemLeft: { gap: 4 },
   itemDate: { fontSize: 15, fontWeight: '600', color: '#111827' },
-  weekday: { color: '#6b7280' },
-  weekend: { color: '#dc2626' },
-  itemTimes: { fontSize: 14, color: '#6b7280' },
+  weekday: { color: '#9ca3af' },
+  weekend: { color: '#f97316' },
+  timesRow: { flexDirection: 'row', alignItems: 'center' },
+  timeBtn: { fontSize: 14, color: '#00C48C', textDecorationLine: 'underline' },
+  arrow: { fontSize: 14, color: '#d1d5db' },
   itemRight: { alignItems: 'flex-end', gap: 6 },
-  otText: { fontSize: 18, fontWeight: '700', color: '#9ca3af' },
-  otPositive: { color: '#dc2626' },
-  del: { fontSize: 12, color: '#d1d5db' },
+  otText: { fontSize: 18, fontWeight: '700', color: '#d1d5db' },
+  otPositive: { color: '#f97316' },
+  del: { fontSize: 12, color: '#e5e7eb' },
 });

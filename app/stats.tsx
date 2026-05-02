@@ -5,7 +5,8 @@ import { getRecordsByMonth, ClockRecord } from '@/storage/records';
 import { roundDownHalf } from '@/utils/overtime';
 
 function currentYearMonth(): string {
-  return new Date().toISOString().slice(0, 7);
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
 function prevMonth(ym: string): string {
@@ -52,8 +53,12 @@ export default function StatsScreen() {
         </TouchableOpacity>
       </View>
 
+      <View style={styles.heroCard}>
+        <Text style={styles.heroLabel}>本月可填报加班</Text>
+        <Text style={styles.heroValue}>{totalOt}<Text style={styles.heroUnit}> 小时</Text></Text>
+      </View>
+
       <View style={styles.card}>
-        <StatRow label="本月总加班" value={`${totalOt} 小时`} highlight />
         <StatRow label="工作日加班" value={`${weekdayOt} 小时`} />
         <StatRow label="周末加班" value={`${weekendOt} 小时`} />
         <StatRow label="有记录天数" value={`${records.filter((r) => r.checkout != null).length} 天`} />
@@ -68,24 +73,27 @@ export default function StatsScreen() {
   );
 }
 
-function StatRow({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) {
+function StatRow({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.row}>
       <Text style={styles.rowLabel}>{label}</Text>
-      <Text style={[styles.rowValue, highlight && styles.highlight]}>{value}</Text>
+      <Text style={styles.rowValue}>{value}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16 },
-  monthNav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#fff', borderRadius: 12, padding: 12, marginBottom: 16, elevation: 1 },
-  navBtn: { fontSize: 28, color: '#2563eb', paddingHorizontal: 12 },
+  container: { padding: 16, backgroundColor: '#f4faf8', flexGrow: 1 },
+  monthNav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#fff', borderRadius: 20, padding: 12, marginBottom: 16, elevation: 2, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 8 },
+  navBtn: { fontSize: 28, color: '#00C48C', paddingHorizontal: 12 },
   monthText: { fontSize: 18, fontWeight: '700', color: '#111827' },
-  card: { backgroundColor: '#fff', borderRadius: 12, padding: 16, elevation: 2, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 8 },
+  heroCard: { backgroundColor: '#00C48C', borderRadius: 20, padding: 28, alignItems: 'center', marginBottom: 16, elevation: 4, shadowColor: '#00C48C', shadowOpacity: 0.3, shadowRadius: 16, shadowOffset: { width: 0, height: 6 } },
+  heroLabel: { fontSize: 14, color: 'rgba(255,255,255,0.85)', marginBottom: 8, letterSpacing: 0.5 },
+  heroValue: { fontSize: 56, fontWeight: '800', color: '#fff', lineHeight: 64 },
+  heroUnit: { fontSize: 20, fontWeight: '600', color: 'rgba(255,255,255,0.9)' },
+  card: { backgroundColor: '#fff', borderRadius: 20, padding: 16, elevation: 2, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 8 },
   row: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#f3f4f6' },
-  rowLabel: { fontSize: 15, color: '#6b7280' },
+  rowLabel: { fontSize: 15, color: '#9ca3af' },
   rowValue: { fontSize: 15, fontWeight: '600', color: '#374151' },
-  highlight: { fontSize: 20, color: '#dc2626', fontWeight: '700' },
   empty: { textAlign: 'center', marginTop: 40, color: '#9ca3af', fontSize: 16 },
 });

@@ -18,7 +18,11 @@ function randomPick<T>(arr: T[]): T {
 }
 
 function todayStr(): string {
-  return new Date().toISOString().slice(0, 10);
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
 }
 
 function isWeekendDate(dateStr: string): boolean {
@@ -223,7 +227,7 @@ export default function TodayScreen() {
         <View style={styles.btnRow}>
           <Animated.View style={{ flex: 1, transform: [{ scale: checkinScale }] }}>
             <TouchableOpacity
-              style={[styles.bigBtn, { backgroundColor: '#2563eb' }]}
+              style={[styles.bigBtn, { backgroundColor: '#00C48C', shadowColor: '#00C48C' }]}
               onPress={() => animatePress(checkinScale, () => handleClock('checkin'))}
               activeOpacity={0.85}
             >
@@ -234,7 +238,7 @@ export default function TodayScreen() {
 
           <Animated.View style={{ flex: 1, transform: [{ scale: checkoutScale }] }}>
             <TouchableOpacity
-              style={[styles.bigBtn, { backgroundColor: '#16a34a' }]}
+              style={[styles.bigBtn, { backgroundColor: '#111827', shadowColor: '#111827' }]}
               onPress={() => animatePress(checkoutScale, () => handleClock('checkout'))}
               activeOpacity={0.85}
             >
@@ -283,20 +287,20 @@ function Row({ label, value, onEdit }: { label: string; value: string; onEdit: (
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 20, alignItems: 'center' },
-  dateText: { fontSize: 18, fontWeight: '600', marginBottom: 20, color: '#374151' },
-  card: { width: '100%', backgroundColor: '#fff', borderRadius: 12, padding: 20, marginBottom: 24, elevation: 2, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 8 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: '#f3f4f6' },
-  rowLabel: { fontSize: 16, color: '#6b7280' },
-  rowValue: { fontSize: 20, fontWeight: '700', color: '#2563eb' },
-  overtime: { marginTop: 16, fontSize: 15, color: '#374151', textAlign: 'center' },
-  overtimeNum: { color: '#dc2626', fontWeight: '700', fontSize: 18 },
-  btnRow: { flexDirection: 'row', gap: 16, width: '100%' },
-  bigBtn: { paddingVertical: 22, borderRadius: 16, alignItems: 'center' },
-  bigBtnIcon: { fontSize: 28, marginBottom: 4 },
-  bigBtnText: { color: '#fff', fontSize: 17, fontWeight: '700' },
-  deleteBtn: { marginTop: 24 },
-  deleteText: { color: '#9ca3af', fontSize: 14 },
+  container: { padding: 20, alignItems: 'center', backgroundColor: '#f4faf8', flexGrow: 1 },
+  dateText: { fontSize: 17, fontWeight: '600', marginBottom: 20, color: '#6b7280', letterSpacing: 0.5 },
+  card: { width: '100%', backgroundColor: '#fff', borderRadius: 20, padding: 20, marginBottom: 24, elevation: 3, shadowColor: '#00C48C', shadowOpacity: 0.08, shadowRadius: 16, shadowOffset: { width: 0, height: 4 } },
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#f3f4f6' },
+  rowLabel: { fontSize: 15, color: '#9ca3af' },
+  rowValue: { fontSize: 22, fontWeight: '700', color: '#00C48C' },
+  overtime: { marginTop: 16, fontSize: 15, color: '#6b7280', textAlign: 'center' },
+  overtimeNum: { color: '#f97316', fontWeight: '800', fontSize: 20 },
+  btnRow: { flexDirection: 'row', gap: 14, width: '100%' },
+  bigBtn: { paddingVertical: 24, borderRadius: 20, alignItems: 'center', elevation: 4, shadowOpacity: 0.2, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
+  bigBtnIcon: { fontSize: 30, marginBottom: 6 },
+  bigBtnText: { color: '#fff', fontSize: 16, fontWeight: '700', letterSpacing: 0.5 },
+  deleteBtn: { marginTop: 28 },
+  deleteText: { color: '#d1d5db', fontSize: 13 },
   // Toast
   toastBg: { ...StyleSheet.absoluteFillObject },
   toastCenter: { ...StyleSheet.absoluteFillObject, justifyContent: 'center', alignItems: 'center' },
