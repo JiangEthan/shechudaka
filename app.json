@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "社畜打卡",
-    "slug": "shechudaka",
+    "slug": "MyFirstApp",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -39,6 +39,7 @@
       "eas": {
         "projectId": "8f23ce06-392c-46cb-b728-269ca243fc61"
       }
-    }
+    },
+    "owner": "jiangsz"
   }
 }
