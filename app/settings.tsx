@@ -5,6 +5,7 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   ToastAndroid,
   TouchableOpacity,
@@ -19,6 +20,7 @@ import {
   OvertimeConfig,
   saveOvertimeConfig,
 } from '@/storage/settings';
+import { useTheme } from '@/theme/ThemeContext';
 
 type TimeField = 'lunchStartMin' | 'lunchEndMin' | 'checkoutMin' | 'standardEndCap';
 
@@ -57,6 +59,7 @@ function showSavedToast(): void {
 }
 
 export default function SettingsScreen() {
+  const { colors, mode, toggleTheme } = useTheme();
   const [config, setConfig] = useState<OvertimeConfig>(DEFAULT_CONFIG);
   const [pickerField, setPickerField] = useState<TimeField | null>(null);
   const [saving, setSaving] = useState(false);
@@ -102,18 +105,30 @@ export default function SettingsScreen() {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <View style={styles.card}>
+    <ScrollView contentContainerStyle={[styles.container, { backgroundColor: colors.background }]}>
+      <View style={[styles.card, { backgroundColor: colors.surface, shadowColor: colors.shadow }]}>
+        <View style={[styles.row, styles.rowLast]}>
+          <Text style={[styles.rowLabel, { color: colors.textMuted }]}>深色模式</Text>
+          <Switch
+            value={mode === 'dark'}
+            onValueChange={toggleTheme}
+            trackColor={{ false: colors.border, true: colors.primary }}
+            thumbColor="#fff"
+          />
+        </View>
+      </View>
+
+      <View style={[styles.card, { backgroundColor: colors.surface, shadowColor: colors.shadow }]}>
         <SettingRow label="午休开始" value={formatMinutes(config.lunchStartMin)} onPress={() => setPickerField('lunchStartMin')} />
         <SettingRow label="午休结束" value={formatMinutes(config.lunchEndMin)} onPress={() => setPickerField('lunchEndMin')} />
         <SettingRow label="最早下班" value={formatMinutes(config.checkoutMin)} onPress={() => setPickerField('checkoutMin')} />
         <SettingRow label="下班上限" value={formatMinutes(config.standardEndCap)} onPress={() => setPickerField('standardEndCap')} last />
       </View>
 
-      <View style={styles.card}>
+      <View style={[styles.card, { backgroundColor: colors.surface, shadowColor: colors.shadow }]}>
         <View style={styles.workHeader}>
-          <Text style={styles.rowLabel}>标准工时</Text>
-          <Text style={styles.rowValue}>{formatHours(config.standardWorkHours)}</Text>
+          <Text style={[styles.rowLabel, { color: colors.textMuted }]}>标准工时</Text>
+          <Text style={[styles.rowValue, { color: colors.primary }]}>{formatHours(config.standardWorkHours)}</Text>
         </View>
         <View style={styles.optionGrid}>
           {WORK_HOUR_OPTIONS.map((minutes) => {
@@ -121,11 +136,15 @@ export default function SettingsScreen() {
             return (
               <TouchableOpacity
                 key={minutes}
-                style={[styles.option, selected && styles.optionSelected]}
+                style={[
+                  styles.option,
+                  { borderColor: selected ? colors.primary : colors.border },
+                  selected && { backgroundColor: colors.primary },
+                ]}
                 onPress={() => applyConfig({ ...config, standardWorkHours: minutes })}
                 activeOpacity={0.85}
               >
-                <Text style={[styles.optionText, selected && styles.optionTextSelected]}>
+                <Text style={[styles.optionText, { color: selected ? '#fff' : colors.textSecondary }]}>
                   {formatHours(minutes)}
                 </Text>
               </TouchableOpacity>
@@ -136,8 +155,8 @@ export default function SettingsScreen() {
 
       {saving && (
         <View style={styles.savingRow}>
-          <ActivityIndicator size="small" color="#00C48C" />
-          <Text style={styles.savingText}>保存中</Text>
+          <ActivityIndicator size="small" color={colors.primary} />
+          <Text style={[styles.savingText, { color: colors.primary }]}>保存中</Text>
         </View>
       )}
 
@@ -165,11 +184,13 @@ function SettingRow({
   onPress: () => void;
   last?: boolean;
 }) {
+  const { colors } = useTheme();
+
   return (
-    <View style={[styles.row, last && styles.rowLast]}>
-      <Text style={styles.rowLabel}>{label}</Text>
+    <View style={[styles.row, { borderBottomColor: colors.border }, last && styles.rowLast]}>
+      <Text style={[styles.rowLabel, { color: colors.textMuted }]}>{label}</Text>
       <TouchableOpacity onPress={onPress} activeOpacity={0.75}>
-        <Text style={styles.rowValue}>{value}</Text>
+        <Text style={[styles.rowValue, { color: colors.primary }]}>{value}</Text>
       </TouchableOpacity>
     </View>
   );
@@ -178,16 +199,13 @@ function SettingRow({
 const styles = StyleSheet.create({
   container: {
     padding: 16,
-    backgroundColor: '#f4faf8',
     flexGrow: 1,
   },
   card: {
-    backgroundColor: '#fff',
     borderRadius: 20,
     padding: 16,
     marginBottom: 16,
     elevation: 2,
-    shadowColor: '#000',
     shadowOpacity: 0.05,
     shadowRadius: 8,
   },
@@ -197,19 +215,16 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     borderBottomWidth: 1,
-    borderBottomColor: '#f3f4f6',
   },
   rowLast: {
     borderBottomWidth: 0,
   },
   rowLabel: {
     fontSize: 15,
-    color: '#9ca3af',
   },
   rowValue: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#00C48C',
   },
   workHeader: {
     minHeight: 48,
@@ -227,22 +242,13 @@ const styles = StyleSheet.create({
     minWidth: 82,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
     paddingVertical: 10,
     paddingHorizontal: 12,
     alignItems: 'center',
   },
-  optionSelected: {
-    backgroundColor: '#00C48C',
-    borderColor: '#00C48C',
-  },
   optionText: {
-    color: '#6b7280',
     fontSize: 13,
     fontWeight: '700',
-  },
-  optionTextSelected: {
-    color: '#fff',
   },
   savingRow: {
     flexDirection: 'row',
@@ -252,7 +258,6 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   savingText: {
-    color: '#00C48C',
     fontSize: 13,
     fontWeight: '600',
   },

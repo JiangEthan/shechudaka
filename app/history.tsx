@@ -5,6 +5,7 @@ import { useFocusEffect } from 'expo-router';
 import { getRecordsByMonth, upsertRecord, deleteRecord, ClockRecord } from '@/storage/records';
 import { formatMinutes, roundDownHalf, calcOvertime, timeToMinutes } from '@/utils/overtime';
 import { DEFAULT_CONFIG, getOvertimeConfig, OvertimeConfig } from '@/storage/settings';
+import { useTheme } from '@/theme/ThemeContext';
 
 function currentYearMonth(): string {
   const d = new Date();
@@ -102,6 +103,7 @@ function groupByWeek(yearMonth: string, records: ClockRecord[]): WeekSection[] {
 const WEEKDAY = ['日', '一', '二', '三', '四', '五', '六'];
 
 export default function HistoryScreen() {
+  const { colors } = useTheme();
   const [yearMonth, setYearMonth] = useState(currentYearMonth);
   const [records, setRecords] = useState<ClockRecord[]>([]);
   const [config, setConfig] = useState<OvertimeConfig>(DEFAULT_CONFIG);
@@ -165,19 +167,19 @@ export default function HistoryScreen() {
   const sections = groupByWeek(yearMonth, records);
 
   return (
-    <View style={styles.container}>
-      <View style={styles.monthNav}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <View style={[styles.monthNav, { backgroundColor: colors.surface, shadowColor: colors.shadow }]}>
         <TouchableOpacity onPress={() => setYearMonth(prevMonth(yearMonth))}>
-          <Text style={styles.navBtn}>‹</Text>
+          <Text style={[styles.navBtn, { color: colors.primary }]}>‹</Text>
         </TouchableOpacity>
-        <Text style={styles.monthText}>{yearMonth}</Text>
+        <Text style={[styles.monthText, { color: colors.textPrimary }]}>{yearMonth}</Text>
         <TouchableOpacity onPress={() => setYearMonth(nextMonth(yearMonth))}>
-          <Text style={styles.navBtn}>›</Text>
+          <Text style={[styles.navBtn, { color: colors.primary }]}>›</Text>
         </TouchableOpacity>
       </View>
 
       {sections.length === 0 ? (
-        <Text style={styles.empty}>本月暂无记录</Text>
+        <Text style={[styles.empty, { color: colors.textMuted }]}>本月暂无记录</Text>
       ) : (
         <SectionList
           sections={sections}
@@ -186,12 +188,12 @@ export default function HistoryScreen() {
             const expanded = expandedWeeks.has(section.monday);
             const ot = roundDownHalf(section.totalOvertimeMinutes);
             return (
-              <TouchableOpacity style={styles.weekHeader} onPress={() => toggleWeek(section.monday)}>
+              <TouchableOpacity style={[styles.weekHeader, { backgroundColor: colors.surfaceAlt }]} onPress={() => toggleWeek(section.monday)}>
                 <View>
-                  <Text style={styles.weekRange}>{weekLabel(section.monday)}</Text>
-                  <Text style={styles.weekOt}>加班 {ot}h</Text>
+                  <Text style={[styles.weekRange, { color: colors.primary }]}>{weekLabel(section.monday)}</Text>
+                  <Text style={[styles.weekOt, { color: colors.primary }]}>加班 {ot}h</Text>
                 </View>
-                <Text style={styles.chevron}>{expanded ? '⌄' : '›'}</Text>
+                <Text style={[styles.chevron, { color: colors.primary }]}>{expanded ? '⌄' : '›'}</Text>
               </TouchableOpacity>
             );
           }}
@@ -225,42 +227,49 @@ function RecordItem({
   onDelete: (d: string) => void;
   onEdit: (record: ClockRecord, type: 'checkin' | 'checkout') => void;
 }) {
+  const { colors } = useTheme();
   const d = new Date(record.date + 'T12:00:00');
   const weekday = WEEKDAY[d.getDay()];
   const isWeekend = record.is_weekend === 1;
   const ot = roundDownHalf(record.overtime_minutes);
 
   return (
-    <View style={[styles.item, missing && styles.itemMissing]}>
+    <View
+      style={[
+        styles.item,
+        { backgroundColor: colors.surface, shadowColor: colors.shadow },
+        missing && [styles.itemMissing, { backgroundColor: colors.background, borderColor: colors.border }],
+      ]}
+    >
       <View style={styles.itemLeft}>
         <View style={styles.itemDateRow}>
-          <Text style={styles.itemDate}>
-            {record.date.slice(5)} <Text style={[styles.weekday, isWeekend && styles.weekend]}>周{weekday}</Text>
+          <Text style={[styles.itemDate, { color: colors.textPrimary }]}>
+            {record.date.slice(5)} <Text style={{ color: isWeekend ? colors.weekendText : colors.textMuted }}>周{weekday}</Text>
           </Text>
           {missing && !isWeekend && (
-            <View style={styles.missingBadge}>
-              <Text style={styles.missingText}>缺卡</Text>
+            <View style={[styles.missingBadge, { backgroundColor: colors.redLight }]}>
+              <Text style={[styles.missingText, { color: colors.red }]}>缺卡</Text>
             </View>
           )}
         </View>
         {missing ? (
           <View style={styles.timesRow}>
             <TouchableOpacity onPress={() => onEdit(record, 'checkin')}>
-              <Text style={[styles.timeBtn, styles.timeBtnMissing]}>补上班</Text>
+              <Text style={[styles.timeBtn, { color: colors.red }]}>补上班</Text>
             </TouchableOpacity>
-            <Text style={styles.arrow}> → </Text>
+            <Text style={[styles.arrow, { color: colors.deleteText }]}> → </Text>
             <TouchableOpacity onPress={() => onEdit(record, 'checkout')}>
-              <Text style={[styles.timeBtn, styles.timeBtnMissing]}>补下班</Text>
+              <Text style={[styles.timeBtn, { color: colors.red }]}>补下班</Text>
             </TouchableOpacity>
           </View>
         ) : (
           <View style={styles.timesRow}>
             <TouchableOpacity onPress={() => onEdit(record, 'checkin')}>
-              <Text style={styles.timeBtn}>{formatMinutes(record.checkin)}</Text>
+              <Text style={[styles.timeBtn, { color: colors.primary }]}>{formatMinutes(record.checkin)}</Text>
             </TouchableOpacity>
-            <Text style={styles.arrow}> → </Text>
+            <Text style={[styles.arrow, { color: colors.deleteText }]}> → </Text>
             <TouchableOpacity onPress={() => onEdit(record, 'checkout')}>
-              <Text style={styles.timeBtn}>
+              <Text style={[styles.timeBtn, { color: colors.primary }]}>
                 {record.checkout != null ? formatMinutes(record.checkout) : '未打卡'}
               </Text>
             </TouchableOpacity>
@@ -268,10 +277,10 @@ function RecordItem({
         )}
       </View>
       <View style={styles.itemRight}>
-        {!missing && <Text style={[styles.otText, ot > 0 && styles.otPositive]}>{ot}h</Text>}
+        {!missing && <Text style={[styles.otText, { color: ot > 0 ? colors.orange : colors.deleteText }]}>{ot}h</Text>}
         {!missing && (
           <TouchableOpacity onPress={() => onDelete(record.date)}>
-            <Text style={styles.del}>删除</Text>
+            <Text style={[styles.del, { color: colors.border }]}>删除</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -280,31 +289,26 @@ function RecordItem({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f4faf8' },
-  monthNav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, backgroundColor: '#fff', borderBottomWidth: 0, elevation: 2, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 8 },
-  navBtn: { fontSize: 28, color: '#00C48C', paddingHorizontal: 12 },
-  monthText: { fontSize: 18, fontWeight: '700', color: '#111827' },
-  empty: { textAlign: 'center', marginTop: 60, color: '#9ca3af', fontSize: 16 },
-  weekHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#e6faf4', marginHorizontal: 12, marginTop: 12, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12 },
-  weekRange: { fontSize: 15, fontWeight: '700', color: '#065f46' },
-  weekOt: { fontSize: 13, color: '#00C48C', marginTop: 2, fontWeight: '600' },
-  chevron: { fontSize: 22, color: '#00C48C', fontWeight: '700' },
-  item: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fff', marginHorizontal: 12, marginTop: 6, borderRadius: 16, padding: 14, elevation: 1, shadowColor: '#000', shadowOpacity: 0.04, shadowRadius: 6 },
-  itemMissing: { backgroundColor: '#fafafa', borderWidth: 1, borderColor: '#f3f4f6', elevation: 0 },
+  container: { flex: 1 },
+  monthNav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 16, borderBottomWidth: 0, elevation: 2, shadowOpacity: 0.05, shadowRadius: 8 },
+  navBtn: { fontSize: 28, paddingHorizontal: 12 },
+  monthText: { fontSize: 18, fontWeight: '700' },
+  empty: { textAlign: 'center', marginTop: 60, fontSize: 16 },
+  weekHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginHorizontal: 12, marginTop: 12, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12 },
+  weekRange: { fontSize: 15, fontWeight: '700' },
+  weekOt: { fontSize: 13, marginTop: 2, fontWeight: '600' },
+  chevron: { fontSize: 22, fontWeight: '700' },
+  item: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginHorizontal: 12, marginTop: 6, borderRadius: 16, padding: 14, elevation: 1, shadowOpacity: 0.04, shadowRadius: 6 },
+  itemMissing: { borderWidth: 1, elevation: 0 },
   itemLeft: { gap: 4 },
   itemDateRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  itemDate: { fontSize: 15, fontWeight: '600', color: '#111827' },
-  missingBadge: { backgroundColor: '#fee2e2', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
-  missingText: { fontSize: 11, color: '#ef4444', fontWeight: '700' },
-  timeBtnMissing: { color: '#ef4444' },
-  missingHint: { fontSize: 13, color: '#d1d5db' },
-  weekday: { color: '#9ca3af' },
-  weekend: { color: '#f97316' },
+  itemDate: { fontSize: 15, fontWeight: '600' },
+  missingBadge: { borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+  missingText: { fontSize: 11, fontWeight: '700' },
   timesRow: { flexDirection: 'row', alignItems: 'center' },
-  timeBtn: { fontSize: 14, color: '#00C48C', textDecorationLine: 'underline' },
-  arrow: { fontSize: 14, color: '#d1d5db' },
+  timeBtn: { fontSize: 14, textDecorationLine: 'underline' },
+  arrow: { fontSize: 14 },
   itemRight: { alignItems: 'flex-end', gap: 6 },
-  otText: { fontSize: 18, fontWeight: '700', color: '#d1d5db' },
-  otPositive: { color: '#f97316' },
-  del: { fontSize: 12, color: '#e5e7eb' },
+  otText: { fontSize: 18, fontWeight: '700' },
+  del: { fontSize: 12 },
 });

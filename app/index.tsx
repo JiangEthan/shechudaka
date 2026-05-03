@@ -8,6 +8,7 @@ import { useFocusEffect } from 'expo-router';
 import { calcOvertime, timeToMinutes, roundDownHalf, formatMinutes } from '@/utils/overtime';
 import { getRecord, upsertRecord, deleteRecord, ClockRecord } from '@/storage/records';
 import { DEFAULT_CONFIG, getOvertimeConfig, OvertimeConfig } from '@/storage/settings';
+import { useTheme } from '@/theme/ThemeContext';
 
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
 
@@ -134,6 +135,7 @@ function ClockToast({
 }
 
 export default function TodayScreen() {
+  const { colors } = useTheme();
   const today = todayStr();
   const isWeekend = isWeekendDate(today);
 
@@ -217,15 +219,15 @@ export default function TodayScreen() {
 
   return (
     <>
-      <ScrollView contentContainerStyle={styles.container}>
-        <Text style={styles.dateText}>{today} {dayLabel}</Text>
+      <ScrollView contentContainerStyle={[styles.container, { backgroundColor: colors.background }]}>
+        <Text style={[styles.dateText, { color: colors.textSecondary }]}>{today} {dayLabel}</Text>
 
-        <View style={styles.card}>
+        <View style={[styles.card, { backgroundColor: colors.surface, shadowColor: colors.primary }]}>
           <Row label="上班打卡" value={record ? formatMinutes(record.checkin) : '—'} onEdit={() => openEdit('checkin')} />
           <Row label="下班打卡" value={record?.checkout != null ? formatMinutes(record.checkout) : '—'} onEdit={() => openEdit('checkout')} />
           {overtimeHours !== null && (
-            <Text style={styles.overtime}>
-              可填报加班：<Text style={styles.overtimeNum}>{overtimeHours} 小时</Text>
+            <Text style={[styles.overtime, { color: colors.textSecondary }]}>
+              可填报加班：<Text style={[styles.overtimeNum, { color: colors.orange }]}>{overtimeHours} 小时</Text>
             </Text>
           )}
         </View>
@@ -233,7 +235,7 @@ export default function TodayScreen() {
         <View style={styles.btnRow}>
           <Animated.View style={{ flex: 1, transform: [{ scale: checkinScale }] }}>
             <TouchableOpacity
-              style={[styles.bigBtn, { backgroundColor: '#00C48C', shadowColor: '#00C48C' }]}
+              style={[styles.bigBtn, { backgroundColor: colors.primary, shadowColor: colors.primary }]}
               onPress={() => animatePress(checkinScale, () => handleClock('checkin'))}
               activeOpacity={0.85}
             >
@@ -244,7 +246,7 @@ export default function TodayScreen() {
 
           <Animated.View style={{ flex: 1, transform: [{ scale: checkoutScale }] }}>
             <TouchableOpacity
-              style={[styles.bigBtn, { backgroundColor: '#111827', shadowColor: '#111827' }]}
+              style={[styles.bigBtn, { backgroundColor: colors.checkoutBtn, shadowColor: colors.checkoutBtn }]}
               onPress={() => animatePress(checkoutScale, () => handleClock('checkout'))}
               activeOpacity={0.85}
             >
@@ -256,7 +258,7 @@ export default function TodayScreen() {
 
         {record && (
           <TouchableOpacity onPress={handleDelete} style={styles.deleteBtn}>
-            <Text style={styles.deleteText}>删除今日记录</Text>
+            <Text style={[styles.deleteText, { color: colors.deleteText }]}>删除今日记录</Text>
           </TouchableOpacity>
         )}
 
@@ -282,31 +284,33 @@ export default function TodayScreen() {
 }
 
 function Row({ label, value, onEdit }: { label: string; value: string; onEdit: () => void }) {
+  const { colors } = useTheme();
+
   return (
-    <View style={styles.row}>
-      <Text style={styles.rowLabel}>{label}</Text>
+    <View style={[styles.row, { borderBottomColor: colors.border }]}>
+      <Text style={[styles.rowLabel, { color: colors.textMuted }]}>{label}</Text>
       <TouchableOpacity onPress={onEdit}>
-        <Text style={styles.rowValue}>{value}</Text>
+        <Text style={[styles.rowValue, { color: colors.primary }]}>{value}</Text>
       </TouchableOpacity>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 20, alignItems: 'center', backgroundColor: '#f4faf8', flexGrow: 1 },
-  dateText: { fontSize: 17, fontWeight: '600', marginBottom: 20, color: '#6b7280', letterSpacing: 0.5 },
-  card: { width: '100%', backgroundColor: '#fff', borderRadius: 20, padding: 20, marginBottom: 24, elevation: 3, shadowColor: '#00C48C', shadowOpacity: 0.08, shadowRadius: 16, shadowOffset: { width: 0, height: 4 } },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#f3f4f6' },
-  rowLabel: { fontSize: 15, color: '#9ca3af' },
-  rowValue: { fontSize: 22, fontWeight: '700', color: '#00C48C' },
-  overtime: { marginTop: 16, fontSize: 15, color: '#6b7280', textAlign: 'center' },
-  overtimeNum: { color: '#f97316', fontWeight: '800', fontSize: 20 },
+  container: { padding: 20, alignItems: 'center', flexGrow: 1 },
+  dateText: { fontSize: 17, fontWeight: '600', marginBottom: 20, letterSpacing: 0.5 },
+  card: { width: '100%', borderRadius: 20, padding: 20, marginBottom: 24, elevation: 3, shadowOpacity: 0.08, shadowRadius: 16, shadowOffset: { width: 0, height: 4 } },
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 14, borderBottomWidth: 1 },
+  rowLabel: { fontSize: 15 },
+  rowValue: { fontSize: 22, fontWeight: '700' },
+  overtime: { marginTop: 16, fontSize: 15, textAlign: 'center' },
+  overtimeNum: { fontWeight: '800', fontSize: 20 },
   btnRow: { flexDirection: 'row', gap: 14, width: '100%' },
   bigBtn: { paddingVertical: 24, borderRadius: 20, alignItems: 'center', elevation: 4, shadowOpacity: 0.2, shadowRadius: 12, shadowOffset: { width: 0, height: 4 } },
   bigBtnIcon: { fontSize: 30, marginBottom: 6 },
   bigBtnText: { color: '#fff', fontSize: 16, fontWeight: '700', letterSpacing: 0.5 },
   deleteBtn: { marginTop: 28 },
-  deleteText: { color: '#d1d5db', fontSize: 13 },
+  deleteText: { fontSize: 13 },
   // Toast
   toastBg: { ...StyleSheet.absoluteFillObject },
   toastCenter: { ...StyleSheet.absoluteFillObject, justifyContent: 'center', alignItems: 'center' },

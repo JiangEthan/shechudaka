@@ -17,10 +17,13 @@ export const DEFAULT_CONFIG: OvertimeConfig = {
 };
 
 const SETTINGS_KEY = 'overtime_config';
+const THEME_MODE_KEY = 'theme_mode';
 
 interface SettingsRow {
   value: string;
 }
+
+type ThemeMode = 'light' | 'dark';
 
 let db: SQLite.SQLiteDatabase | null = null;
 
@@ -74,5 +77,27 @@ export async function saveOvertimeConfig(config: OvertimeConfig): Promise<void> 
        value = excluded.value`,
     SETTINGS_KEY,
     JSON.stringify(config),
+  );
+}
+
+export async function getThemeMode(): Promise<ThemeMode> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<SettingsRow>(
+    'SELECT value FROM settings WHERE key = ?',
+    THEME_MODE_KEY,
+  );
+
+  return row?.value === 'dark' ? 'dark' : 'light';
+}
+
+export async function saveThemeMode(mode: ThemeMode): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    `INSERT INTO settings (key, value)
+     VALUES (?, ?)
+     ON CONFLICT(key) DO UPDATE SET
+       value = excluded.value`,
+    THEME_MODE_KEY,
+    mode,
   );
 }

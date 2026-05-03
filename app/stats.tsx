@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-nati
 import { useFocusEffect } from 'expo-router';
 import { getRecordsByMonth, ClockRecord } from '@/storage/records';
 import { roundDownHalf } from '@/utils/overtime';
+import { useTheme } from '@/theme/ThemeContext';
 
 function currentYearMonth(): string {
   const d = new Date();
@@ -20,6 +21,7 @@ function nextMonth(ym: string): string {
 }
 
 export default function StatsScreen() {
+  const { colors } = useTheme();
   const [yearMonth, setYearMonth] = useState(currentYearMonth);
   const [records, setRecords] = useState<ClockRecord[]>([]);
 
@@ -42,23 +44,23 @@ export default function StatsScreen() {
   const weekendOt = roundDownHalf(weekendOtMinutes);
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <View style={styles.monthNav}>
+    <ScrollView contentContainerStyle={[styles.container, { backgroundColor: colors.background }]}>
+      <View style={[styles.monthNav, { backgroundColor: colors.surface, shadowColor: colors.shadow }]}>
         <TouchableOpacity onPress={() => setYearMonth(prevMonth(yearMonth))}>
-          <Text style={styles.navBtn}>‹</Text>
+          <Text style={[styles.navBtn, { color: colors.primary }]}>‹</Text>
         </TouchableOpacity>
-        <Text style={styles.monthText}>{yearMonth}</Text>
+        <Text style={[styles.monthText, { color: colors.textPrimary }]}>{yearMonth}</Text>
         <TouchableOpacity onPress={() => setYearMonth(nextMonth(yearMonth))}>
-          <Text style={styles.navBtn}>›</Text>
+          <Text style={[styles.navBtn, { color: colors.primary }]}>›</Text>
         </TouchableOpacity>
       </View>
 
-      <View style={styles.heroCard}>
+      <View style={[styles.heroCard, { backgroundColor: colors.primary, shadowColor: colors.primary }]}>
         <Text style={styles.heroLabel}>本月可填报加班</Text>
         <Text style={styles.heroValue}>{totalOt}<Text style={styles.heroUnit}> 小时</Text></Text>
       </View>
 
-      <View style={styles.card}>
+      <View style={[styles.card, { backgroundColor: colors.surface, shadowColor: colors.shadow }]}>
         <StatRow label="工作日加班" value={`${weekdayOt} 小时`} />
         <StatRow label="周末加班" value={`${weekendOt} 小时`} />
         <StatRow label="有记录天数" value={`${records.filter((r) => r.checkout != null).length} 天`} />
@@ -67,33 +69,35 @@ export default function StatsScreen() {
       </View>
 
       {records.length === 0 && (
-        <Text style={styles.empty}>本月暂无记录</Text>
+        <Text style={[styles.empty, { color: colors.textMuted }]}>本月暂无记录</Text>
       )}
     </ScrollView>
   );
 }
 
 function StatRow({ label, value }: { label: string; value: string }) {
+  const { colors } = useTheme();
+
   return (
-    <View style={styles.row}>
-      <Text style={styles.rowLabel}>{label}</Text>
-      <Text style={styles.rowValue}>{value}</Text>
+    <View style={[styles.row, { borderBottomColor: colors.border }]}>
+      <Text style={[styles.rowLabel, { color: colors.textMuted }]}>{label}</Text>
+      <Text style={[styles.rowValue, { color: colors.textPrimary }]}>{value}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { padding: 16, backgroundColor: '#f4faf8', flexGrow: 1 },
-  monthNav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#fff', borderRadius: 20, padding: 12, marginBottom: 16, elevation: 2, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 8 },
-  navBtn: { fontSize: 28, color: '#00C48C', paddingHorizontal: 12 },
-  monthText: { fontSize: 18, fontWeight: '700', color: '#111827' },
-  heroCard: { backgroundColor: '#00C48C', borderRadius: 20, padding: 28, alignItems: 'center', marginBottom: 16, elevation: 4, shadowColor: '#00C48C', shadowOpacity: 0.3, shadowRadius: 16, shadowOffset: { width: 0, height: 6 } },
+  container: { padding: 16, flexGrow: 1 },
+  monthNav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: 20, padding: 12, marginBottom: 16, elevation: 2, shadowOpacity: 0.05, shadowRadius: 8 },
+  navBtn: { fontSize: 28, paddingHorizontal: 12 },
+  monthText: { fontSize: 18, fontWeight: '700' },
+  heroCard: { borderRadius: 20, padding: 28, alignItems: 'center', marginBottom: 16, elevation: 4, shadowOpacity: 0.3, shadowRadius: 16, shadowOffset: { width: 0, height: 6 } },
   heroLabel: { fontSize: 14, color: 'rgba(255,255,255,0.85)', marginBottom: 8, letterSpacing: 0.5 },
   heroValue: { fontSize: 56, fontWeight: '800', color: '#fff', lineHeight: 64 },
   heroUnit: { fontSize: 20, fontWeight: '600', color: 'rgba(255,255,255,0.9)' },
-  card: { backgroundColor: '#fff', borderRadius: 20, padding: 16, elevation: 2, shadowColor: '#000', shadowOpacity: 0.05, shadowRadius: 8 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#f3f4f6' },
-  rowLabel: { fontSize: 15, color: '#9ca3af' },
-  rowValue: { fontSize: 15, fontWeight: '600', color: '#374151' },
-  empty: { textAlign: 'center', marginTop: 40, color: '#9ca3af', fontSize: 16 },
+  card: { borderRadius: 20, padding: 16, elevation: 2, shadowOpacity: 0.05, shadowRadius: 8 },
+  row: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 14, borderBottomWidth: 1 },
+  rowLabel: { fontSize: 15 },
+  rowValue: { fontSize: 15, fontWeight: '600' },
+  empty: { textAlign: 'center', marginTop: 40, fontSize: 16 },
 });

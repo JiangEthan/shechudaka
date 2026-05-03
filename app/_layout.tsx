@@ -3,13 +3,14 @@ import { Tabs } from 'expo-router';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import Svg, { Circle, G, Line, Path, Rect } from 'react-native-svg';
 import { StatusBar } from 'expo-status-bar';
+import { ThemeProvider, useTheme } from '@/theme/ThemeContext';
 
-const PRIMARY = '#00C48C';
-const INACTIVE = '#9ca3af';
 const AnimatedG = Animated.createAnimatedComponent(G);
 
 type TabIconProps = {
   focused: boolean;
+  color: string;
+  iconBgColor: string;
 };
 
 function useTabSpring(focused: boolean) {
@@ -28,11 +29,10 @@ function useTabSpring(focused: boolean) {
   return { scale, translateY, bgOpacity };
 }
 
-function ClockTabIcon({ focused }: TabIconProps) {
+function ClockTabIcon({ focused, color, iconBgColor }: TabIconProps) {
   const { scale, translateY, bgOpacity } = useTabSpring(focused);
   const minuteRot = useRef(new Animated.Value(0)).current;
   const loopRef = useRef<Animated.CompositeAnimation | null>(null);
-  const color = focused ? PRIMARY : INACTIVE;
   const minuteRotation = minuteRot.interpolate({
     inputRange: [0, 360],
     outputRange: ['0deg', '360deg'],
@@ -62,7 +62,7 @@ function ClockTabIcon({ focused }: TabIconProps) {
 
   return (
     <View style={styles.iconWrap}>
-      <Animated.View style={[styles.iconBg, { opacity: bgOpacity }]} />
+      <Animated.View style={[styles.iconBg, { backgroundColor: iconBgColor, opacity: bgOpacity }]} />
       <Animated.View style={{ transform: [{ scale }, { translateY }] }}>
         <Svg width={24} height={24} viewBox="0 0 24 24">
           <Circle cx={12} cy={12} r={10} stroke={color} strokeWidth={2} fill="none" />
@@ -77,11 +77,10 @@ function ClockTabIcon({ focused }: TabIconProps) {
   );
 }
 
-function CalendarTabIcon({ focused }: TabIconProps) {
+function CalendarTabIcon({ focused, color, iconBgColor }: TabIconProps) {
   const { scale, translateY, bgOpacity } = useTabSpring(focused);
   const flipAnim = useRef(new Animated.Value(1)).current;
   const loopRef = useRef<Animated.CompositeAnimation | null>(null);
-  const color = focused ? PRIMARY : INACTIVE;
 
   useEffect(() => {
     if (focused) {
@@ -122,7 +121,7 @@ function CalendarTabIcon({ focused }: TabIconProps) {
 
   return (
     <View style={styles.iconWrap}>
-      <Animated.View style={[styles.iconBg, { opacity: bgOpacity }]} />
+      <Animated.View style={[styles.iconBg, { backgroundColor: iconBgColor, opacity: bgOpacity }]} />
       <Animated.View style={{ transform: [{ scale }, { translateY }, { scaleY: flipAnim }] }}>
         <Svg width={24} height={24} viewBox="0 0 24 24">
           <Rect x={2} y={4} width={20} height={17} rx={2} stroke={color} strokeWidth={2} fill="none" />
@@ -141,10 +140,9 @@ function CalendarTabIcon({ focused }: TabIconProps) {
   );
 }
 
-function BarChartTabIcon({ focused }: TabIconProps) {
+function BarChartTabIcon({ focused, color, iconBgColor }: TabIconProps) {
   const { scale, translateY, bgOpacity } = useTabSpring(focused);
   const barAnims = useRef([new Animated.Value(0), new Animated.Value(0), new Animated.Value(0)]).current;
-  const color = focused ? PRIMARY : INACTIVE;
 
   useEffect(() => {
     const animations = barAnims.map((anim) =>
@@ -165,7 +163,7 @@ function BarChartTabIcon({ focused }: TabIconProps) {
 
   return (
     <View style={styles.iconWrap}>
-      <Animated.View style={[styles.iconBg, { opacity: bgOpacity }]} />
+      <Animated.View style={[styles.iconBg, { backgroundColor: iconBgColor, opacity: bgOpacity }]} />
       <Animated.View style={[styles.chartIcon, { transform: [{ scale }, { translateY }] }]}>
         <Svg width={24} height={24} viewBox="0 0 24 24" style={styles.chartSvg}>
           <Line x1={2} y1={20} x2={22} y2={20} stroke={color} strokeWidth={2} strokeLinecap="round" />
@@ -197,11 +195,10 @@ function BarChartTabIcon({ focused }: TabIconProps) {
   );
 }
 
-function GearTabIcon({ focused }: TabIconProps) {
+function GearTabIcon({ focused, color, iconBgColor }: TabIconProps) {
   const { scale, translateY, bgOpacity } = useTabSpring(focused);
   const gearRot = useRef(new Animated.Value(0)).current;
   const loopRef = useRef<Animated.CompositeAnimation | null>(null);
-  const color = focused ? PRIMARY : INACTIVE;
   const gearRotation = gearRot.interpolate({
     inputRange: [0, 360],
     outputRange: ['0deg', '360deg'],
@@ -231,7 +228,7 @@ function GearTabIcon({ focused }: TabIconProps) {
 
   return (
     <View style={styles.iconWrap}>
-      <Animated.View style={[styles.iconBg, { opacity: bgOpacity }]} />
+      <Animated.View style={[styles.iconBg, { backgroundColor: iconBgColor, opacity: bgOpacity }]} />
       <Animated.View style={{ transform: [{ scale }, { translateY }] }}>
         <Svg width={24} height={24} viewBox="0 0 24 24">
           <AnimatedG rotation={gearRotation} originX={12} originY={12}>
@@ -250,18 +247,29 @@ function GearTabIcon({ focused }: TabIconProps) {
   );
 }
 
-export default function Layout() {
+export default function RootLayout() {
+  return (
+    <ThemeProvider>
+      <LayoutInner />
+    </ThemeProvider>
+  );
+}
+
+function LayoutInner() {
+  const { colors } = useTheme();
+  const getIconColor = (focused: boolean) => (focused ? colors.primary : colors.inactive);
+
   return (
     <>
-      <StatusBar style="dark" />
+      <StatusBar style={colors.statusBarStyle} />
       <Tabs
       screenOptions={{
-        tabBarActiveTintColor: PRIMARY,
-        tabBarInactiveTintColor: '#9ca3af',
-        tabBarStyle: styles.tabBar,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.inactive,
+        tabBarStyle: [styles.tabBar, { backgroundColor: colors.surface, shadowColor: colors.shadow }],
         tabBarLabelStyle: styles.tabLabel,
-        headerStyle: styles.header,
-        headerTitleStyle: styles.headerTitle,
+        headerStyle: [styles.header, { backgroundColor: colors.surface }],
+        headerTitleStyle: [styles.headerTitle, { color: colors.textPrimary }],
         headerShadowVisible: false,
       }}
     >
@@ -269,28 +277,28 @@ export default function Layout() {
         name="index"
         options={{
           title: '今日打卡',
-          tabBarIcon: ({ focused }) => <ClockTabIcon focused={focused} />,
+          tabBarIcon: ({ focused }) => <ClockTabIcon focused={focused} color={getIconColor(focused)} iconBgColor={colors.primaryLight} />,
         }}
       />
       <Tabs.Screen
         name="history"
         options={{
           title: '历史记录',
-          tabBarIcon: ({ focused }) => <CalendarTabIcon focused={focused} />,
+          tabBarIcon: ({ focused }) => <CalendarTabIcon focused={focused} color={getIconColor(focused)} iconBgColor={colors.primaryLight} />,
         }}
       />
       <Tabs.Screen
         name="stats"
         options={{
           title: '加班统计',
-          tabBarIcon: ({ focused }) => <BarChartTabIcon focused={focused} />,
+          tabBarIcon: ({ focused }) => <BarChartTabIcon focused={focused} color={getIconColor(focused)} iconBgColor={colors.primaryLight} />,
         }}
       />
       <Tabs.Screen
         name="settings"
         options={{
           title: '设置',
-          tabBarIcon: ({ focused }) => <GearTabIcon focused={focused} />,
+          tabBarIcon: ({ focused }) => <GearTabIcon focused={focused} color={getIconColor(focused)} iconBgColor={colors.primaryLight} />,
         }}
       />
     </Tabs>
@@ -303,20 +311,18 @@ const styles = StyleSheet.create({
     height: 64,
     paddingBottom: 8,
     paddingTop: 4,
-    backgroundColor: '#fff',
     borderTopWidth: 0,
     elevation: 12,
-    shadowColor: '#000',
     shadowOpacity: 0.08,
     shadowRadius: 16,
     shadowOffset: { width: 0, height: -4 },
   },
   tabLabel: { fontSize: 11, fontWeight: '600', marginTop: 2 },
   iconWrap: { width: 44, height: 32, alignItems: 'center', justifyContent: 'center' },
-  iconBg: { position: 'absolute', width: 44, height: 32, borderRadius: 16, backgroundColor: '#e6faf4' },
+  iconBg: { position: 'absolute', width: 44, height: 32, borderRadius: 16 },
   chartIcon: { width: 24, height: 24 },
   chartSvg: { position: 'absolute', left: 0, top: 0 },
   chartBar: { position: 'absolute', width: 4, borderRadius: 1.5 },
-  header: { backgroundColor: '#fff', elevation: 0, shadowOpacity: 0 },
-  headerTitle: { fontSize: 18, fontWeight: '700', color: '#111827' },
+  header: { elevation: 0, shadowOpacity: 0 },
+  headerTitle: { fontSize: 18, fontWeight: '700' },
 });
