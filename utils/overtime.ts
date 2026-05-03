@@ -1,35 +1,42 @@
-// All times in minutes since midnight for precision
+// All times in minutes since midnight for precision.
+
+import { ClockRecord, getAllRecords, upsertRecord } from '@/storage/records';
+import { DEFAULT_CONFIG, OvertimeConfig } from '@/storage/settings';
 
 export interface OvertimeResult {
   overtimeMinutes: number;
   workMinutes: number;
 }
 
-const LUNCH_START = 12 * 60;   // 720
-const LUNCH_END = 13 * 60;     // 780
-const CHECKOUT_MIN = 19 * 60;  // 1140 — earliest allowed checkout on weekdays
-const STANDARD_CHECKIN = 9 * 60; // 540 — pivot point for standard_end calculation
-
-function lunchDeduction(checkinMin: number, checkoutMin: number): number {
-  const spanStart = Math.max(checkinMin, LUNCH_START);
-  const spanEnd = Math.min(checkoutMin, LUNCH_END);
+function lunchDeduction(
+  checkinMin: number,
+  checkoutMin: number,
+  lunchStartMin: number,
+  lunchEndMin: number,
+): number {
+  const spanStart = Math.max(checkinMin, lunchStartMin);
+  const spanEnd = Math.min(checkoutMin, lunchEndMin);
   return spanEnd > spanStart ? spanEnd - spanStart : 0;
 }
 
-// Weekday overtime formula:
-//   standard_end = clamp(checkin + 11h, 19:00, 20:00)
-//   overtime = max(0, checkout - standard_end)
-function weekdayOvertime(checkinMin: number, checkoutMin: number): OvertimeResult {
-  const ELEVEN_HOURS = 11 * 60;
-  const standardEnd = Math.min(Math.max(checkinMin + ELEVEN_HOURS, CHECKOUT_MIN), 20 * 60);
+function weekdayOvertime(checkinMin: number, checkoutMin: number, config: OvertimeConfig): OvertimeResult {
+  const totalSpan = config.standardWorkHours + (config.lunchEndMin - config.lunchStartMin);
+  const standardEnd = Math.min(
+    Math.max(checkinMin + totalSpan, config.checkoutMin),
+    config.standardEndCap,
+  );
   const overtimeMinutes = Math.max(0, checkoutMin - standardEnd);
-  const workMinutes = checkoutMin - checkinMin - lunchDeduction(checkinMin, checkoutMin);
+  const workMinutes = checkoutMin - checkinMin - lunchDeduction(
+    checkinMin,
+    checkoutMin,
+    config.lunchStartMin,
+    config.lunchEndMin,
+  );
   return { overtimeMinutes, workMinutes };
 }
 
-// Weekend: all hours count as overtime, lunch deducted only if span covers 12-13
-function weekendOvertime(checkinMin: number, checkoutMin: number): OvertimeResult {
-  const deduction = lunchDeduction(checkinMin, checkoutMin);
+function weekendOvertime(checkinMin: number, checkoutMin: number, config: OvertimeConfig): OvertimeResult {
+  const deduction = lunchDeduction(checkinMin, checkoutMin, config.lunchStartMin, config.lunchEndMin);
   const workMinutes = checkoutMin - checkinMin - deduction;
   return { overtimeMinutes: workMinutes, workMinutes };
 }
@@ -37,10 +44,26 @@ function weekendOvertime(checkinMin: number, checkoutMin: number): OvertimeResul
 export function calcOvertime(
   checkinMin: number,
   checkoutMin: number,
-  isWeekend: boolean
+  isWeekend: boolean,
+  config: OvertimeConfig = DEFAULT_CONFIG,
 ): OvertimeResult {
-  if (isWeekend) return weekendOvertime(checkinMin, checkoutMin);
-  return weekdayOvertime(checkinMin, checkoutMin);
+  if (isWeekend) return weekendOvertime(checkinMin, checkoutMin, config);
+  return weekdayOvertime(checkinMin, checkoutMin, config);
+}
+
+export async function recalcAllRecords(config: OvertimeConfig): Promise<void> {
+  const records: ClockRecord[] = await getAllRecords();
+  for (const record of records) {
+    if (record.checkout === null) continue;
+    const result = calcOvertime(record.checkin, record.checkout, record.is_weekend === 1, config);
+    await upsertRecord({
+      date: record.date,
+      checkin: record.checkin,
+      checkout: record.checkout,
+      is_weekend: record.is_weekend,
+      overtime_minutes: result.overtimeMinutes,
+    });
+  }
 }
 
 export function timeToMinutes(hour: number, minute: number): number {

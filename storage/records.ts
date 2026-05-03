@@ -56,6 +56,11 @@ export async function getRecordsByMonth(yearMonth: string): Promise<ClockRecord[
   );
 }
 
+export async function getAllRecords(): Promise<ClockRecord[]> {
+  const db = await getDb();
+  return db.getAllAsync<ClockRecord>('SELECT * FROM records ORDER BY date ASC');
+}
+
 export async function deleteRecord(date: string): Promise<void> {
   const db = await getDb();
   await db.runAsync('DELETE FROM records WHERE date = ?', date);

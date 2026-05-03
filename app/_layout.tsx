@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Tabs } from 'expo-router';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
-import Svg, { Circle, G, Line, Rect } from 'react-native-svg';
+import Svg, { Circle, G, Line, Path, Rect } from 'react-native-svg';
 import { StatusBar } from 'expo-status-bar';
 
 const PRIMARY = '#00C48C';
@@ -197,6 +197,59 @@ function BarChartTabIcon({ focused }: TabIconProps) {
   );
 }
 
+function GearTabIcon({ focused }: TabIconProps) {
+  const { scale, translateY, bgOpacity } = useTabSpring(focused);
+  const gearRot = useRef(new Animated.Value(0)).current;
+  const loopRef = useRef<Animated.CompositeAnimation | null>(null);
+  const color = focused ? PRIMARY : INACTIVE;
+  const gearRotation = gearRot.interpolate({
+    inputRange: [0, 360],
+    outputRange: ['0deg', '360deg'],
+  });
+
+  useEffect(() => {
+    if (focused) {
+      loopRef.current?.stop();
+      loopRef.current = Animated.loop(
+        Animated.timing(gearRot, {
+          toValue: 360,
+          duration: 7000,
+          easing: Easing.linear,
+          useNativeDriver: true,
+        }),
+      );
+      loopRef.current.start();
+    } else {
+      loopRef.current?.stop();
+      loopRef.current = null;
+    }
+
+    return () => {
+      loopRef.current?.stop();
+    };
+  }, [focused, gearRot]);
+
+  return (
+    <View style={styles.iconWrap}>
+      <Animated.View style={[styles.iconBg, { opacity: bgOpacity }]} />
+      <Animated.View style={{ transform: [{ scale }, { translateY }] }}>
+        <Svg width={24} height={24} viewBox="0 0 24 24">
+          <AnimatedG rotation={gearRotation} originX={12} originY={12}>
+            <Path
+              d="M12 2.5l1.2 2.4 2.7.4.6 2.6 2.2 1.6-1 2.5 1 2.5-2.2 1.6-.6 2.6-2.7.4L12 21.5l-1.2-2.4-2.7-.4-.6-2.6-2.2-1.6 1-2.5-1-2.5 2.2-1.6.6-2.6 2.7-.4L12 2.5z"
+              stroke={color}
+              strokeWidth={1.8}
+              strokeLinejoin="round"
+              fill="none"
+            />
+            <Circle cx={12} cy={12} r={3.2} stroke={color} strokeWidth={1.8} fill="none" />
+          </AnimatedG>
+        </Svg>
+      </Animated.View>
+    </View>
+  );
+}
+
 export default function Layout() {
   return (
     <>
@@ -231,6 +284,13 @@ export default function Layout() {
         options={{
           title: '加班统计',
           tabBarIcon: ({ focused }) => <BarChartTabIcon focused={focused} />,
+        }}
+      />
+      <Tabs.Screen
+        name="settings"
+        options={{
+          title: '设置',
+          tabBarIcon: ({ focused }) => <GearTabIcon focused={focused} />,
         }}
       />
     </Tabs>

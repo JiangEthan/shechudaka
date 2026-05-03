@@ -7,6 +7,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { useFocusEffect } from 'expo-router';
 import { calcOvertime, timeToMinutes, roundDownHalf, formatMinutes } from '@/utils/overtime';
 import { getRecord, upsertRecord, deleteRecord, ClockRecord } from '@/storage/records';
+import { DEFAULT_CONFIG, getOvertimeConfig, OvertimeConfig } from '@/storage/settings';
 
 const { width: SCREEN_W, height: SCREEN_H } = Dimensions.get('window');
 
@@ -137,6 +138,7 @@ export default function TodayScreen() {
   const isWeekend = isWeekendDate(today);
 
   const [record, setRecord] = useState<ClockRecord | null>(null);
+  const [config, setConfig] = useState<OvertimeConfig>(DEFAULT_CONFIG);
   const [showPicker, setShowPicker] = useState<'checkin' | 'checkout' | null>(null);
   const [pickerTime, setPickerTime] = useState(new Date());
   const [toast, setToast] = useState<{ visible: boolean; type: 'checkin' | 'checkout'; message: string }>({
@@ -148,8 +150,12 @@ export default function TodayScreen() {
   const checkoutScale = useRef(new Animated.Value(1)).current;
 
   const load = useCallback(async () => {
-    const r = await getRecord(today);
+    const [r, currentConfig] = await Promise.all([
+      getRecord(today),
+      getOvertimeConfig(),
+    ]);
     setRecord(r);
+    setConfig(currentConfig);
   }, [today]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -177,7 +183,7 @@ export default function TodayScreen() {
 
     let overtime = 0;
     if (checkout !== null) {
-      const result = calcOvertime(checkin, checkout, isWeekend);
+      const result = calcOvertime(checkin, checkout, isWeekend, config);
       overtime = result.overtimeMinutes;
     }
 

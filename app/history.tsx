@@ -4,6 +4,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { useFocusEffect } from 'expo-router';
 import { getRecordsByMonth, upsertRecord, deleteRecord, ClockRecord } from '@/storage/records';
 import { formatMinutes, roundDownHalf, calcOvertime, timeToMinutes } from '@/utils/overtime';
+import { DEFAULT_CONFIG, getOvertimeConfig, OvertimeConfig } from '@/storage/settings';
 
 function currentYearMonth(): string {
   const d = new Date();
@@ -103,6 +104,7 @@ const WEEKDAY = ['日', '一', '二', '三', '四', '五', '六'];
 export default function HistoryScreen() {
   const [yearMonth, setYearMonth] = useState(currentYearMonth);
   const [records, setRecords] = useState<ClockRecord[]>([]);
+  const [config, setConfig] = useState<OvertimeConfig>(DEFAULT_CONFIG);
   const [editing, setEditing] = useState<{ record: ClockRecord; type: 'checkin' | 'checkout' } | null>(null);
   const [pickerTime, setPickerTime] = useState(new Date());
   // expandedWeeks: set of monday strings that are explicitly expanded
@@ -111,8 +113,12 @@ export default function HistoryScreen() {
   const [expandedWeeks, setExpandedWeeks] = useState<Set<string>>(new Set([thisWeek]));
 
   const load = useCallback(async () => {
-    const data = await getRecordsByMonth(yearMonth);
+    const [data, currentConfig] = await Promise.all([
+      getRecordsByMonth(yearMonth),
+      getOvertimeConfig(),
+    ]);
     setRecords(data);
+    setConfig(currentConfig);
   }, [yearMonth]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
@@ -140,7 +146,7 @@ export default function HistoryScreen() {
     const checkout = type === 'checkout' ? minutes : record.checkout ?? null;
     let overtime = 0;
     if (checkout !== null) {
-      overtime = calcOvertime(checkin, checkout, record.is_weekend === 1).overtimeMinutes;
+      overtime = calcOvertime(checkin, checkout, record.is_weekend === 1, config).overtimeMinutes;
     }
     await upsertRecord({ date: record.date, checkin, checkout, is_weekend: record.is_weekend, overtime_minutes: overtime });
     if (Platform.OS === 'ios') setEditing(null);
